@@ -39,7 +39,7 @@ int main(int argc, char *argv[])
 
     const auto krunnerCfg = KSharedConfig::openConfig(QStringLiteral("krunnerrc"));
     auto *resultsModel = new KRunner::ResultsModel(
-        krunnerCfg->group(QStringLiteral("General")),
+        krunnerCfg->group(QStringLiteral("Plugins")),
         krunnerCfg->group(QStringLiteral("State")),
         &app);
     resultsModel->setLimit(20);
