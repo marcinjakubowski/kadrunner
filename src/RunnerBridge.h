@@ -4,28 +4,34 @@
 #include <QObject>
 
 #include "HistoryModel.h"
+#include "MergedResultsModel.h"
+#include "PluginManager.h"
 
 class QQmlComponent;
 class QQuickWindow;
 
 /**
- * Bridges KRunner::ResultsModel and HistoryModel to QML, and manages
- * creating/destroying the LayerShellQt overlay window on demand.
+ * Bridges MergedResultsModel, KRunner::ResultsModel, HistoryModel, and PluginManager
+ * to QML, and manages creating/destroying the LayerShellQt overlay window on demand.
  */
 class RunnerBridge : public QObject
 {
     Q_OBJECT
-    Q_PROPERTY(KRunner::ResultsModel *model READ model CONSTANT)
+    Q_PROPERTY(MergedResultsModel *model READ model CONSTANT)
     Q_PROPERTY(HistoryModel *historyModel READ historyModel CONSTANT)
+    Q_PROPERTY(PluginManager *pluginManager READ pluginManager CONSTANT)
 
 public:
-    explicit RunnerBridge(KRunner::ResultsModel *model,
+    explicit RunnerBridge(KRunner::ResultsModel *krunnerModel,
+                          MergedResultsModel *mergedModel,
                           HistoryModel *history,
+                          PluginManager *pluginManager,
                           QQmlComponent *windowComponent,
                           QObject *parent = nullptr);
 
-    KRunner::ResultsModel *model() const { return m_model; }
+    MergedResultsModel *model() const { return m_mergedModel; }
     HistoryModel *historyModel() const { return m_history; }
+    PluginManager *pluginManager() const { return m_pluginManager; }
 
     Q_INVOKABLE bool runRow(int row);
     Q_INVOKABLE bool runHistoryRow(int row);
@@ -43,8 +49,10 @@ Q_SIGNALS:
 
 private:
     void applyLayerGeometry();
-    KRunner::ResultsModel *m_model = nullptr;
+    KRunner::ResultsModel *m_krunnerModel = nullptr;
+    MergedResultsModel *m_mergedModel = nullptr;
     HistoryModel *m_history = nullptr;
+    PluginManager *m_pluginManager = nullptr;
     QQmlComponent *m_windowComponent = nullptr;
     QQuickWindow *m_window = nullptr;
     bool m_closing = false;

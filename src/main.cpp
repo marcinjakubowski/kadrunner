@@ -1,4 +1,6 @@
 #include "HistoryModel.h"
+#include "MergedResultsModel.h"
+#include "PluginManager.h"
 #include "RunnerBridge.h"
 #include "SingleInstance.h"
 
@@ -53,8 +55,12 @@ int main(int argc, char *argv[])
     auto *historyModel = new HistoryModel(&app);
 
     QQmlApplicationEngine engine;
+    auto *pluginManager = new PluginManager(&engine, &app);
+    pluginManager->loadPlugins();
+
+    auto *mergedModel = new MergedResultsModel(resultsModel, pluginManager, &app);
     auto *windowComponent = new QQmlComponent(&engine, &app);
-    auto *bridge = new RunnerBridge(resultsModel, historyModel, windowComponent, &app);
+    auto *bridge = new RunnerBridge(resultsModel, mergedModel, historyModel, pluginManager, windowComponent, &app);
     engine.rootContext()->setContextProperty(QStringLiteral("runnerBridge"), bridge);
     windowComponent->loadFromModule(QStringLiteral("KadRunner"), QStringLiteral("Main"));
 

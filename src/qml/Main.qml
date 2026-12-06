@@ -8,18 +8,31 @@ Window {
     readonly property int searchBarHeight: 66
     readonly property int rowHeight: 68
     readonly property int maxVisibleRows: runnerBridge.historyModel.maxVisibleRows
-    readonly property int settingsHeight: 316
+    readonly property int settingsHeight: settingsPanel.preferredHeight
     property bool settingsOpen: false
     property bool isDragging: false
     property bool snappedCenterX: false
     property bool snappedCenterY: false
 
+    readonly property var activeReplacePlugin: runnerBridge.pluginManager.activeReplacePlugin
+    readonly property bool hasReplacePlugin: activeReplacePlugin && activeReplacePlugin.viewQmlUrl
+        ? String(activeReplacePlugin.viewQmlUrl).length > 0
+        : false
+    readonly property var pinnedBelowPlugins: runnerBridge.pluginManager.pinnedBelowPlugins
+
     readonly property bool showingHistory: searchBar.text.length === 0
-    readonly property int resultCount: settingsOpen ? 0 : resultsList.count
-    readonly property int contentHeight: settingsOpen
-        ? settingsHeight + 1
-        : (resultCount > 0 ? Math.min(resultCount, maxVisibleRows) * rowHeight + 1 : 0)
-    readonly property int panelHeight: searchBarHeight + contentHeight
+    readonly property int resultCount: (settingsOpen || hasReplacePlugin) ? 0 : resultsList.count
+    readonly property int bodyHeight: settingsOpen
+        ? (settingsHeight + 1)
+        : (hasReplacePlugin
+            ? (replacePluginLoader.item ? replacePluginLoader.item.implicitHeight + 1 : 0)
+            : (resultCount > 0 ? Math.min(resultCount, maxVisibleRows) * rowHeight + 1 : 0))
+    readonly property int pinnedHeight: (!settingsOpen && pinnedBelowPlugins.length > 0)
+        ? pinnedSection.implicitHeight
+        : 0
+    readonly property int panelHeight: Math.min(
+        Math.max(200, runnerBridge.activeScreenHeight() - 80),
+        searchBarHeight + bodyHeight + pinnedHeight)
 
     width: settingsOpen ? runnerBridge.activeScreenWidth() : launcherWidth
     height: settingsOpen ? runnerBridge.activeScreenHeight() : panelHeight
@@ -28,6 +41,12 @@ Window {
     flags: Qt.FramelessWindowHint
 
     onSettingsOpenChanged: runnerBridge.setDesignMode(settingsOpen)
+
+    onActiveReplacePluginChanged: {
+        if (replacePluginLoader.item && hasReplacePlugin) {
+            replacePluginLoader.item.controller = activeReplacePlugin.controller
+        }
+    }
 
     function activateRow(idx) {
         if (showingHistory) {
@@ -47,6 +66,7 @@ Window {
         target: runnerBridge
         function onShown() {
             root.settingsOpen = false
+            settingsPanel.resetSubViews()
             searchBar.clearAndFocus()
             resultsList.currentIndex = 0
         }
@@ -122,32 +142,34 @@ Window {
 
                 onEscapePressed: {
                     if (root.settingsOpen) {
-                        root.settingsOpen = false
+                        if (!settingsPanel.handleEscape()) {
+                            root.settingsOpen = false
+                        }
                     } else {
                         runnerBridge.hide()
                     }
                 }
 
                 onMoveDown: {
-                    if (!root.settingsOpen && resultsList.count > 0) {
+                    if (!root.settingsOpen && !root.hasReplacePlugin && resultsList.count > 0) {
                         resultsList.currentIndex = (resultsList.currentIndex + 1) % resultsList.count
                     }
                 }
 
                 onMoveUp: {
-                    if (!root.settingsOpen && resultsList.count > 0) {
+                    if (!root.settingsOpen && !root.hasReplacePlugin && resultsList.count > 0) {
                         resultsList.currentIndex = (resultsList.currentIndex - 1 + resultsList.count) % resultsList.count
                     }
                 }
 
                 onAcceptCurrent: {
-                    if (!root.settingsOpen && resultsList.count > 0) {
+                    if (!root.settingsOpen && !root.hasReplacePlugin && resultsList.count > 0) {
                         root.activateRow(Math.max(0, resultsList.currentIndex))
                     }
                 }
 
                 onActivateShortcut: function(idx) {
-                    if (!root.settingsOpen && idx < resultsList.count) {
+                    if (!root.settingsOpen && !root.hasReplacePlugin && idx < resultsList.count) {
                         root.activateRow(idx)
                     }
                 }
@@ -159,7 +181,7 @@ Window {
                 width: parent.width
                 height: 1
                 color: "#3a3c40"
-                visible: root.contentHeight > 0
+                visible: root.bodyHeight > 0
             }
 
             Item {
@@ -223,13 +245,14 @@ Window {
                         root.isDragging = false
                         root.snappedCenterX = false
                         root.snappedCenterY = false
-                        searchBar.focusInput()
                     }
                 }
 
                 SettingsPanel {
+                    id: settingsPanel
                     anchors.fill: parent
                     historyModel: runnerBridge.historyModel
+                    pluginManager: runnerBridge.pluginManager
                     onInteracted: searchBar.focusInput()
                     onMoveRequested: function(dx, dy) { runnerBridge.moveBy(dx, dy) }
                     onResetPositionRequested: {
@@ -240,11 +263,26 @@ Window {
                 }
             }
 
+            // Full-view plugin replacing the results area
+            Loader {
+                id: replacePluginLoader
+                width: parent.width
+                height: item ? item.implicitHeight : 0
+                visible: !root.settingsOpen && root.hasReplacePlugin
+                active: !root.settingsOpen && root.hasReplacePlugin
+                source: root.hasReplacePlugin ? root.activeReplacePlugin.viewQmlUrl : ""
+                onLoaded: {
+                    if (item && root.activeReplacePlugin) {
+                        item.controller = root.activeReplacePlugin.controller
+                    }
+                }
+            }
+
             ListView {
                 id: resultsList
                 width: parent.width
                 height: Math.min(root.resultCount, root.maxVisibleRows) * root.rowHeight
-                visible: !root.settingsOpen && root.resultCount > 0
+                visible: !root.settingsOpen && !root.hasReplacePlugin && root.resultCount > 0
                 clip: true
                 model: root.showingHistory ? runnerBridge.historyModel : runnerBridge.model
                 currentIndex: 0
@@ -274,6 +312,41 @@ Window {
                     height: root.rowHeight
                     onHovered: function(row) { resultsList.currentIndex = row }
                     onActivated: function(row) { root.activateRow(row) }
+                }
+            }
+
+            // Pinned-below plugin views
+            Column {
+                id: pinnedSection
+                width: parent.width
+                visible: !root.settingsOpen && root.pinnedBelowPlugins.length > 0
+                spacing: 0
+
+                Repeater {
+                    model: root.pinnedBelowPlugins
+                    delegate: Column {
+                        required property var modelData
+                        width: pinnedSection.width
+                        spacing: 0
+
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: "#3a3c40"
+                        }
+
+                        Loader {
+                            width: parent.width
+                            height: item ? item.implicitHeight : 0
+                            active: !root.settingsOpen
+                            source: modelData.viewQmlUrl
+                            onLoaded: {
+                                if (item) {
+                                    item.controller = modelData.controller
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

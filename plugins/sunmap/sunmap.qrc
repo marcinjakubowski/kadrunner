@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/kadrunner/plugins/sunmap">
+        <file alias="SunMapView.qml">qml/SunMapView.qml</file>
+        <file alias="SunMapConfig.qml">qml/SunMapConfig.qml</file>
+        <file alias="world_countries.json">data/world_countries.json</file>
+    </qresource>
+</RCC>

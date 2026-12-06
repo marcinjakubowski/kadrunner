@@ -18,10 +18,19 @@ qt_add_executable(kadrunner
     src/main.cpp
     src/HistoryModel.h
     src/HistoryModel.cpp
+    src/MergedResultsModel.h
+    src/MergedResultsModel.cpp
+    src/PluginManager.h
+    src/PluginManager.cpp
     src/RunnerBridge.h
     src/RunnerBridge.cpp
     src/SingleInstance.h
     src/SingleInstance.cpp
+    src/sdk/KadRunnerPlugin.h
+)
+
+target_include_directories(kadrunner PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
 
 qt_policy(SET QTP0001 NEW)
@@ -60,6 +69,8 @@ target_link_libraries(kadrunner PRIVATE
     KF6::GlobalAccel
     LayerShellQt::Interface
 )
+
+add_subdirectory(plugins/sunmap)
 
 install(TARGETS kadrunner
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

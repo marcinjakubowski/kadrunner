@@ -1,5 +1,4 @@
 #include "RunnerBridge.h"
-#include "HistoryModel.h"
 
 #include <QGuiApplication>
 #include <QMargins>
@@ -16,26 +15,45 @@
 #include <algorithm>
 #include <memory>
 
-RunnerBridge::RunnerBridge(KRunner::ResultsModel *model,
+RunnerBridge::RunnerBridge(KRunner::ResultsModel *krunnerModel,
+                           MergedResultsModel *mergedModel,
                            HistoryModel *history,
+                           PluginManager *pluginManager,
                            QQmlComponent *windowComponent,
                            QObject *parent)
     : QObject(parent)
-    , m_model(model)
+    , m_krunnerModel(krunnerModel)
+    , m_mergedModel(mergedModel)
     , m_history(history)
+    , m_pluginManager(pluginManager)
     , m_windowComponent(windowComponent)
 {
 }
 
 bool RunnerBridge::runRow(int row)
 {
-    if (m_closing || row < 0 || row >= m_model->rowCount()) {
+    if (m_closing || row < 0 || row >= m_mergedModel->rowCount()) {
         return false;
     }
-    const QModelIndex idx = m_model->index(row, 0);
-    const KRunner::QueryMatch match = m_model->getQueryMatch(idx);
-    m_history->recordMatch(match, m_model->queryString());
-    const bool ok = m_model->run(idx);
+
+    if (m_mergedModel->isPluginRow(row)) {
+        const auto [pluginId, resultId] = m_mergedModel->pluginResultAt(row);
+        const bool shouldHide = m_pluginManager->activatePluginResult(pluginId, resultId);
+        if (shouldHide) {
+            hide();
+        }
+        return true;
+    }
+
+    const int krunnerRow = m_mergedModel->toKRunnerRow(row);
+    if (krunnerRow < 0 || krunnerRow >= m_krunnerModel->rowCount()) {
+        return false;
+    }
+
+    const QModelIndex idx = m_krunnerModel->index(krunnerRow, 0);
+    const KRunner::QueryMatch match = m_krunnerModel->getQueryMatch(idx);
+    m_history->recordMatch(match, m_mergedModel->queryString());
+    const bool ok = m_krunnerModel->run(idx);
     hide();
     return ok;
 }
@@ -53,7 +71,7 @@ bool RunnerBridge::runHistoryRow(int row)
     m_history->incrementEntry(row);
     hide();
 
-    auto *mgr = m_model->runnerManager();
+    auto *mgr = m_krunnerModel->runnerManager();
     if (!mgr) {
         return false;
     }
@@ -100,8 +118,8 @@ void RunnerBridge::hide()
     m_window = nullptr;
     win->close();
     win->deleteLater();
-    m_model->setQueryString(QString());
-    m_model->clear();
+    m_mergedModel->clear();
+    m_pluginManager->notifyLauncherHidden();
     m_closing = false;
 }
 
@@ -110,6 +128,7 @@ void RunnerBridge::show()
     if (m_window) {
         m_window->raise();
         m_window->requestActivate();
+        m_pluginManager->notifyLauncherShown();
         emit shown();
         return;
     }
@@ -126,6 +145,7 @@ void RunnerBridge::show()
     m_window->show();
     m_window->raise();
     m_window->requestActivate();
+    m_pluginManager->notifyLauncherShown();
     emit shown();
 }
 
