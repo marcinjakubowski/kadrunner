@@ -2,6 +2,17 @@
 
 A fast, Ulauncher-inspired Qt 6 / QML frontend for KDE Plasma 6's KRunner (`KF6::Runner`), built for Wayland with `LayerShellQt`, `KGlobalAccel`, and a runtime Qt plugin system.
 
+## Screenshots
+
+### Search & Application Launcher
+![Search](docs/screenshots/search.png)
+
+### Calculator (KRunner)
+![Calculator](docs/screenshots/calculator.png)
+
+### Sun Map & World Clocks Plugin (`sun`)
+![Sun Map](docs/screenshots/sunmap.png)
+
 ## Features
 
 - **Full KRunner backend:** Uses `KRunner::ResultsModel` directly, supporting all your enabled KRunner plugins (applications, system settings, calculator, shell commands, files, bookmarks, web shortcuts, etc.).
